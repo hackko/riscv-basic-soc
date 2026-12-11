@@ -343,7 +343,8 @@ spike -l --log-commits --isa=rv32im_zicsr_zicntr -m0x80000000:0x10000 build/hell
 #   además muestra el registro escrito: "core 0: 3 0x80000000 (0x00010117) x2 0x80010000"
 
 spike -d --isa=rv32im_zicsr_zicntr -m0x80000000:0x10000 build/hello_spike.elf
-#   depurador: "until pc 0 80000144" (llega a main), "reg 0 a0", Enter = 1 instrucción, "q"
+#   depurador: "until pc 0 0x<main>" (la dirección sale de: nm build/hello_spike.elf | grep main),
+#   "reg 0 a0" muestra un registro, Enter = 1 instrucción, "q" sale
 ```
 
 Las primeras instrucciones del log (direcciones `0x1000`...) son la ROM de arranque de
