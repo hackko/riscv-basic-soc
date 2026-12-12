@@ -33,4 +33,48 @@ module basic_soc_xtor #(
     /* verilator lint_on PINCONNECTEMPTY */
 
     mem_responder_xtor #(.LAT(LAT), .JIT(JIT)) mem (.*);
+
+    // ------------------------------------------------------------------
+    // Optional bus log (+buslog): one line per completed bus access
+    //    [bus] <cycle> <F|L|S> <address> <data>      F=instruction fetch, L=load, S=store
+    //    <cycle> counts clock edges since time 0 (the same number tb.cpp prints).
+    // ------------------------------------------------------------------
+    logic [63:0] cyc = 0;
+    logic        buslog;
+    initial buslog = $test$plusargs("buslog");
+    always_ff @(posedge clk) begin
+        cyc <= cyc + 1;
+        if (buslog && resetn && mem_valid && mem_ready)
+            $display("[bus] %0d %s %08x %08x", cyc,
+                     mem_instr ? "F" : (|mem_wstrb ? "S" : "L"), mem_addr,
+                     |mem_wstrb ? mem_wdata : mem_rdata);
+    end
+
+    // ------------------------------------------------------------------
+    // Optional per-cycle view of the core's internal state (+statelog[=N] shows the first N cycles, default 60)
+    //    [st] <cycle> <state> valid=<mem_valid> ready=<mem_ready> addr=<mem_addr>
+    // ------------------------------------------------------------------
+    int statelog_n;
+    initial begin
+        statelog_n = 0;
+        if ($test$plusargs("statelog")) statelog_n = 60;
+        void'($value$plusargs("statelog=%d", statelog_n));
+    end
+    function automatic string state_name(input logic [7:0] st);
+        case (st)
+            8'b10000000: return "trap  ";
+            8'b01000000: return "fetch ";
+            8'b00100000: return "ld_rs1";
+            8'b00010000: return "ld_rs2";
+            8'b00001000: return "exec  ";
+            8'b00000100: return "shift ";
+            8'b00000010: return "stmem ";
+            8'b00000001: return "ldmem ";
+            default:     return "?     ";
+        endcase
+    endfunction
+    always_ff @(posedge clk)
+        if (resetn && cyc < 64'(statelog_n))
+            $display("[st] %0d %s valid=%0d ready=%0d addr=%08x", cyc, state_name(cpu.cpu_state),
+                     mem_valid, mem_ready, mem_addr);
 endmodule
