@@ -71,6 +71,18 @@ architectural reference model and RTL.
 | `scripts/setup_ubuntu.sh` | Installs every tool |
 | `third_party/picorv32/` | The RISC-V core (YosysHQ, ISC license) |
 
+## Where do the cycles come from?
+
+```bash
+make run
+./build/obj_dir/Vbasic_soc +firmware=build/hello_soc.hex +statelog=70   # the core's state, cycle by cycle
+python3 scripts/cycles.py                                               # every cycle attributed to a function / instruction type
+```
+
+`+buslog` prints every bus access (`F` fetch, `L` load, `S` store); `+statelog=N` prints the PicoRV32
+internal state (fetch, ld_rs1, exec, stmem...) for the first N cycles. `scripts/cycles.py` uses the bus log
+to split the total cycle count; its sum equals the number printed by the testbench.
+
 ## Learn it
 
 The full step-by-step guide (in Spanish) is **[docs/GUIA.md](docs/GUIA.md)**: tools, boot
