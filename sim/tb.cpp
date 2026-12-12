@@ -8,7 +8,12 @@
 #include <cstring>
 #include <memory>
 
-#include "Vbasic_soc.h"
+// TOP_T / TOP_H select the design: Vbasic_soc (default) or Vbasic_soc_xtor (make run-xtor)
+#ifndef TOP_T
+#define TOP_T Vbasic_soc
+#define TOP_H "Vbasic_soc.h"
+#endif
+#include TOP_H
 #include "verilated.h"
 #if VM_TRACE
 #include "verilated_vcd_c.h"
@@ -17,7 +22,7 @@
 int main(int argc, char **argv) {
     auto ctx = std::make_unique<VerilatedContext>();
     ctx->commandArgs(argc, argv);
-    auto top = std::make_unique<Vbasic_soc>(ctx.get());
+    auto top = std::make_unique<TOP_T>(ctx.get());
 
     unsigned long long max_cycles = 10000000;
     if (const char *s = ctx->commandArgsPlusMatch("max-cycles="))
@@ -79,6 +84,10 @@ int main(int argc, char **argv) {
     }
 #if VM_TRACE
     if (tfp) tfp->close();
+#endif
+#ifdef HAS_XTOR_STATS
+    printf("[tb] RAM accesses = %u (instruction fetches %u)  avg latency = %.2f cycles  max = %u\n",
+           top->n_req, top->n_fetch, top->n_req ? (double)top->wait_total / top->n_req : 0.0, top->lat_max);
 #endif
     top->final();
     return rc;

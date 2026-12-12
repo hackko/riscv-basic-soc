@@ -59,6 +59,8 @@ architectural reference model and RTL.
 | File | What it is |
 | --- | --- |
 | `rtl/basic_soc.sv` | Core + RAM + address decoder + UART/EXIT/LEDS registers (~130 lines) |
+| `rtl/mem_responder_xtor.sv` | **Memory responder transactor**: answers the core's bus requests with configurable latency (+ random jitter) and keeps statistics |
+| `rtl/basic_soc_xtor.sv` | Same SoC, but its RAM/peripherals are answered by the responder (`make run-xtor`) |
 | `sim/tb.cpp` | Verilator testbench: clock, reset, LED display, exit, timeout, `+trace` |
 | `sw/common/start.S` | First instructions after reset: stack, clear .bss, call `main` |
 | `sw/common/link.ld` | Memory layout (RAM at 0x80000000, same as Spike) |
@@ -85,3 +87,34 @@ prints through HTIF, and exercises (add a peripheral, a timer, change the RAM la
 ## License
 
 MIT (see `LICENSE`). PicoRV32: ISC (`third_party/picorv32/LICENSE`).
+
+## Responder transactor: a slow, configurable memory
+
+In `basic_soc.sv` every access takes 1 cycle. Real memories do not. `make run-xtor` runs the same
+program with the RAM answered by `rtl/mem_responder_xtor.sv`: it accepts the request, waits
+`LAT + (random & JIT)` cycles, does the read/write, and answers. It also counts accesses and latencies.
+
+```bash
+make run-xtor LAT=1            # identical to the plain SoC (15573 cycles)
+make run-xtor LAT=8            # fixed 8-cycle memory
+make run-xtor LAT=4 JIT=3      # 4..7 cycles, pseudo-random (same sequence every run)
+make run-xtor LAT=4 JIT=3 SIMARGS=+xtrace   # prints the first accesses with the latency chosen
+```
+
+Measured with `hello.c` (same output every time; only the timing changes):
+
+| LAT | JIT | avg latency | total cycles | compute cycles |
+| ---: | ---: | ---: | ---: | ---: |
+| 1 | 0 | 1.00 | 15573 | 1965 |
+| 2 | 0 | 2.00 | 18584 | 2476 |
+| 4 | 0 | 4.00 | 24606 | 3498 |
+| 8 | 0 | 8.00 | 36905 | 5542 |
+| 16 | 0 | 16.00 | 61121 | 9630 |
+| 4 | 3 | 5.50 | 29309 | 4275 |
+| 4 | 7 | 7.50 | 35379 | 5322 |
+| 1 | 15 | 8.55 | 38563 | 5612 |
+
+The core is in-order and waits for every access, so latency adds directly to run time; the
+computed results and the 355 instructions of the computation never change.
+One observation not investigated here: for LAT=8 and above (and with jitter) the RAM access count is
+3109 instead of 3091. Finding out why (compare `+xtrace` runs) is a good exercise.
